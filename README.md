@@ -68,14 +68,13 @@ GitHub 虛擬機在執行 `./gradlew assembleDebug`（以及未設定自訂金�
 2. **啟用 GitHub Actions**
    進入您 Fork 後的 Repository，點擊上方 **Actions** 分頁。GitHub 預設會暫停 Fork 專案的工作流程，請點擊綠色按鈕 **"I understand my workflows, go ahead and enable them"**。
 3. **觸發雲端編譯**
-   - 推送程式碼至 `main`、建立 `v*` 版本標籤，或手動觸發皆會自動編譯並發佈 GitHub Release 與 Tag：
-   - 若要手動觸發，請在左側清單選擇 **`Build APK`**，點擊右側 **`Run workflow`**：
-     - **`build_type`**：選擇 `debug`（預設，編譯速度最快）或 `release`（啟用 R8 壓縮混淆，體積更小，同樣自動套用虛擬機 Debug Key）。
-     - **`create_release`**：預設已勾選 `true`，編譯完成後會自動建立對應 Tag 與 **GitHub Release** 並直接附上裸 `.apk` 檔案（免解壓縮即可下載）。
-   - 點擊 **`Run workflow`**，等待約 2–4 分鐘即可完成單元測試與 APK 打包。
+   - 推送程式碼至 `main`、建立 `v*` 版本標籤，或手動觸發皆會**同時自動編譯 `release` 與 `debug` 兩個版本**並一併發佈 GitHub Release 與 Tag：
+     - **`web-view-source-v2.0.0-b<run_number>-release.apk`**：啟用 R8 壓縮混淆、體積更小（推薦日常使用，同樣自動套用虛擬機 Debug Key）。
+     - **`web-view-source-v2.0.0-b<run_number>-debug.apk`**：完整除錯版本（方便開發測試）。
+   - 若要手動觸發，請在左側清單選擇 **`Build APK`** → 點擊右側 **`Run workflow`**（預設 `create_release` 為 `true`，會自動建立 `v2.0.0-b<run_number>` Tag 與 Release）。
 4. **下載 APK**
-   - **Releases 頁面（推薦）**：直接前往您專案右側 **Releases** 頁面下載 `.apk`（若為自建 Fork 且出現權限不足 403，請檢查 **Settings → Actions → General → Workflow permissions** 是否設為 **Read and write permissions**）。
-   - **Artifacts**：亦可點入該次綠色打勾的執行紀錄 → 拉到最下方 **Artifacts** → 下載 `WebViewSource-*-apk.zip` 解壓縮取得 `.apk`。
+   - **Releases 頁面（推薦）**：直接前往您專案右側 **Releases** 頁面同時下載 `-release.apk` 或 `-debug.apk`（若為自建 Fork 且出現權限不足 403，請檢查 **Settings → Actions → General → Workflow permissions** 是否設為 **Read and write permissions**）。
+   - **Artifacts**：亦可點入該次綠色打勾的執行紀錄 → 拉到最下方 **Artifacts** → 下載 `web-view-source-v2.0.0-b<run_number>-apks.zip` 解壓縮取得兩個 `.apk`。
 
 > [!NOTE]
 > **關於 GitHub 虛擬機臨時 Debug Key 的覆蓋安裝提醒**
@@ -121,9 +120,9 @@ GitHub 虛擬機在執行 `./gradlew assembleDebug`（以及未設定自訂金�
    ```bash
    adb devices
    ```
-3. 切換到下載 APK 的目錄並安裝（檔名請依實際下載為準）：
+3. 切換到下載 APK 的目錄並安裝（以下載到的實際檔名為準，推薦使用 `-release.apk`）：
    ```bash
-   adb install WebViewSource-v2.0.0-debug.apk
+   adb install web-view-source-v2.0.0-b<run_number>-release.apk
    ```
    畫面出現 `Success` 即代表安裝完成！
 
@@ -139,7 +138,7 @@ GitHub 虛擬機在執行 `./gradlew assembleDebug`（以及未設定自訂金�
 3. 查看手機「無線偵錯」主畫面上方顯示的 `IP:連線連接埠`（注意這個 Port 與剛才配對用的不同），執行連線並安裝：
    ```bash
    adb connect <手機IP>:<連線連接埠>
-   adb install WebViewSource-v2.0.0-debug.apk
+   adb install web-view-source-v2.0.0-b<run_number>-release.apk
    ```
 
 #### 常見錯誤排解
@@ -147,7 +146,7 @@ GitHub 虛擬機在執行 `./gradlew assembleDebug`（以及未設定自訂金�
 - **`INSTALL_FAILED_UPDATE_INCOMPATIBLE`**：手機上已存在不同簽章的舊版（例如前一次雲端編譯的版本）。請先解除安裝後再重裝：
   ```bash
   adb uninstall com.mydroidtools.webviewsource
-  adb install WebViewSource-v2.0.0-debug.apk
+  adb install web-view-source-v2.0.0-b<run_number>-release.apk
   ```
 - **`unauthorized`**：拔插 USB 線或關閉重開手機的「USB 偵錯」，並在手機上點選允許偵錯授權。
 

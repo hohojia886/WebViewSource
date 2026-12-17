@@ -68,18 +68,17 @@ When GitHub Actions runs `./gradlew assembleDebug` (or `./gradlew assembleReleas
 2. **Enable GitHub Actions**
    Open the **Actions** tab in your fork and click **"I understand my workflows, go ahead and enable them"** (GitHub disables workflows by default on new forks).
 3. **Run the Build Workflow**
-   - Pushing to `main`, pushing a `v*` tag, or triggering manually automatically builds and publishes a Tag and GitHub Release:
-   - To trigger manually, select **`Build APK`** from the left sidebar and click **`Run workflow`**:
-     - **`build_type`**: Choose `debug` (default, fastest) or `release` (R8 minified & resource-shrunk, also automatically signed with the VM debug key).
-     - **`create_release`**: Enabled (`true`) by default—automatically creates a Tag and **GitHub Release** with the raw `.apk` attached directly (no `.zip` extraction needed).
-   - Click **`Run workflow`** and wait ~2–4 minutes for unit tests and APK assembly to finish.
+   - Pushing to `main`, pushing a `v*` tag, or triggering manually **automatically compiles both `release` and `debug` APKs together** and publishes them under a single Tag and GitHub Release:
+     - **`web-view-source-v2.0.0-b<run_number>-release.apk`**: R8-minified and smaller (recommended for daily use; automatically signed with the VM debug key).
+     - **`web-view-source-v2.0.0-b<run_number>-debug.apk`**: Debuggable build for testing.
+   - To trigger manually, select **`Build APK`** from the left sidebar and click **`Run workflow`** (`create_release` is `true` by default, creating tag `v2.0.0-b<run_number>` and its Release).
 4. **Download Your APK**
-   - **Releases page (recommended)**: Download the `.apk` directly from your fork's **Releases** page (if Release creation returns a 403 permission error on a fork, check **Settings → Actions → General → Workflow permissions → Read and write permissions**).
-   - **Artifacts**: Or download `WebViewSource-*-apk.zip` from **Artifacts** at the bottom of the completed workflow run.
+   - **Releases page (recommended)**: Download `-release.apk` or `-debug.apk` directly from your fork's **Releases** page (if Release creation returns a 403 permission error on a fork, check **Settings → Actions → General → Workflow permissions → Read and write permissions**).
+   - **Artifacts**: Or download `web-view-source-v2.0.0-b<run_number>-apks.zip` from **Artifacts** at the bottom of the completed workflow run.
 
 > [!NOTE]
 > **Ephemeral Debug Key & Upgrades**
-> Because no keystore is stored in the repository, each GitHub Actions run signs the APK with a fresh temporary debug key. Before installing a newer cloud build over an older cloud build on your phone, uninstall the previous build first (`adb uninstall com.mydroidtools.webviewsource`) to avoid `INSTALL_FAILED_UPDATE_INCOMPATIBLE`.
+> Because no keystore is stored in the repository, each GitHub Actions run signs the APKs with a fresh temporary debug key. Before installing a newer cloud build over an older cloud build on your phone, uninstall the previous build first (`adb uninstall com.mydroidtools.webviewsource`) to avoid `INSTALL_FAILED_UPDATE_INCOMPATIBLE`.
 
 ---
 
@@ -116,8 +115,8 @@ When GitHub Actions runs `./gradlew assembleDebug` (or `./gradlew assembleReleas
 # 1. Verify connection (approve the prompt on your phone if asked; status should say "device")
 adb devices
 
-# 2. Install the APK (adjust filename if you built release)
-adb install WebViewSource-v2.0.0-debug.apk
+# 2. Install the APK (recommended: -release.apk; replace <run_number> with your build number)
+adb install web-view-source-v2.0.0-b<run_number>-release.apk
 ```
 
 #### Option B: Wireless Debugging (Android 11+, Same Wi-Fi)
@@ -129,7 +128,7 @@ adb install WebViewSource-v2.0.0-debug.apk
    # Enter the 6-digit pairing code shown on your phone
 
    adb connect <PHONE_IP>:<CONNECT_PORT>
-   adb install WebViewSource-v2.0.0-debug.apk
+   adb install web-view-source-v2.0.0-b<run_number>-release.apk
    ```
 
 #### Troubleshooting
@@ -137,7 +136,7 @@ adb install WebViewSource-v2.0.0-debug.apk
 - **`INSTALL_FAILED_UPDATE_INCOMPATIBLE`**: An older build with a different temporary debug signature is already installed. Uninstall it first:
   ```bash
   adb uninstall com.mydroidtools.webviewsource
-  adb install WebViewSource-v2.0.0-debug.apk
+  adb install web-view-source-v2.0.0-b<run_number>-release.apk
   ```
 - **`unauthorized`**: Unplug and reconnect the USB cable (or toggle USB debugging) and tap **Allow** on the phone prompt.
 

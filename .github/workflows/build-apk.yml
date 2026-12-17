@@ -3,16 +3,8 @@ name: Build APK
 on:
   workflow_dispatch:
     inputs:
-      build_type:
-        description: "Build variant to compile (automatically signed with debug key)"
-        required: true
-        default: "debug"
-        type: choice
-        options:
-          - debug
-          - release
       create_release:
-        description: "Publish a GitHub Release & tag with direct .apk download"
+        description: "Publish a GitHub Release & tag with both Debug and Release APKs"
         required: false
         default: true
         type: boolean
@@ -20,6 +12,7 @@ on:
     branches: [main]
     tags:
       - "v*"
+      - "!*-b[0-9]*"
       - "!*-build.*"
   pull_request:
     branches: [main]
@@ -33,7 +26,7 @@ concurrency:
 
 jobs:
   build:
-    name: Test & Build APK
+    name: Test & Build APKs
     runs-on: ubuntu-latest
 
     steps:
@@ -61,83 +54,97 @@ jobs:
       - name: Run JVM unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
 
-      - name: Build APK
+      - name: Build Debug & Release APKs
         id: build
-        env:
-          INPUT_BUILD_TYPE: ${{ inputs.build_type }}
         run: |
-          BUILD_TYPE="${INPUT_BUILD_TYPE:-debug}"
-          if [ "$BUILD_TYPE" = "release" ]; then
-            ./gradlew assembleRelease --stacktrace
-            RAW_APK="app/build/outputs/apk/release/app-release.apk"
-          else
-            ./gradlew assembleDebug --stacktrace
-            RAW_APK="app/build/outputs/apk/debug/app-debug.apk"
-          fi
+          ./gradlew assembleDebug assembleRelease --stacktrace
 
-          if [ ! -f "$RAW_APK" ]; then
-            echo "Expected APK not found at $RAW_APK"
+          RAW_DEBUG="app/build/outputs/apk/debug/app-debug.apk"
+          RAW_RELEASE="app/build/outputs/apk/release/app-release.apk"
+
+          if [ ! -f "$RAW_DEBUG" ]; then
+            echo "Expected Debug APK not found at $RAW_DEBUG"
+            exit 1
+          fi
+          if [ ! -f "$RAW_RELEASE" ]; then
+            echo "Expected Release APK not found at $RAW_RELEASE"
             exit 1
           fi
 
           VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts || echo "2.0.0")
-          mkdir -p dist
-          OUT_NAME="WebViewSource-v${VERSION}-${BUILD_TYPE}.apk"
-          OUT_PATH="dist/${OUT_NAME}"
-          cp "$RAW_APK" "$OUT_PATH"
+          BASE_NAME="web-view-source-v${VERSION}-b${GITHUB_RUN_NUMBER}"
 
-          SHA256=$(sha256sum "$OUT_PATH" | awk '{print $1}')
-          SIZE_BYTES=$(wc -c < "$OUT_PATH" | tr -d ' ')
-          CERT_SHA256=$(keytool -printcert -jarfile "$OUT_PATH" 2>/dev/null | grep -m1 "SHA256:" | sed 's/.*SHA256:\s*//' || echo "Unavailable")
+          mkdir -p dist
+          DEBUG_NAME="${BASE_NAME}-debug.apk"
+          RELEASE_NAME="${BASE_NAME}-release.apk"
+          DEBUG_PATH="dist/${DEBUG_NAME}"
+          RELEASE_PATH="dist/${RELEASE_NAME}"
+
+          cp "$RAW_DEBUG" "$DEBUG_PATH"
+          cp "$RAW_RELEASE" "$RELEASE_PATH"
+
+          DEBUG_SHA256=$(sha256sum "$DEBUG_PATH" | awk '{print $1}')
+          DEBUG_SIZE=$(wc -c < "$DEBUG_PATH" | tr -d ' ')
+          DEBUG_CERT=$(keytool -printcert -jarfile "$DEBUG_PATH" 2>/dev/null | grep -m1 "SHA256:" | sed 's/.*SHA256:\s*//' || echo "Unavailable")
+
+          RELEASE_SHA256=$(sha256sum "$RELEASE_PATH" | awk '{print $1}')
+          RELEASE_SIZE=$(wc -c < "$RELEASE_PATH" | tr -d ' ')
+          RELEASE_CERT=$(keytool -printcert -jarfile "$RELEASE_PATH" 2>/dev/null | grep -m1 "SHA256:" | sed 's/.*SHA256:\s*//' || echo "Unavailable")
 
           {
-            echo "build_type=${BUILD_TYPE}"
             echo "version=${VERSION}"
-            echo "apk_name=${OUT_NAME}"
-            echo "apk_path=${OUT_PATH}"
-            echo "sha256=${SHA256}"
-            echo "size_bytes=${SIZE_BYTES}"
-            echo "cert_sha256=${CERT_SHA256}"
+            echo "base_name=${BASE_NAME}"
+            echo "debug_name=${DEBUG_NAME}"
+            echo "debug_sha256=${DEBUG_SHA256}"
+            echo "debug_size=${DEBUG_SIZE}"
+            echo "debug_cert=${DEBUG_CERT}"
+            echo "release_name=${RELEASE_NAME}"
+            echo "release_sha256=${RELEASE_SHA256}"
+            echo "release_size=${RELEASE_SIZE}"
+            echo "release_cert=${RELEASE_CERT}"
           } >> "$GITHUB_OUTPUT"
 
       - name: Write build summary
         env:
-          BUILD_TYPE: ${{ steps.build.outputs.build_type }}
           VERSION: ${{ steps.build.outputs.version }}
-          APK_NAME: ${{ steps.build.outputs.apk_name }}
-          SIZE_BYTES: ${{ steps.build.outputs.size_bytes }}
-          SHA256: ${{ steps.build.outputs.sha256 }}
-          CERT_SHA256: ${{ steps.build.outputs.cert_sha256 }}
+          DEBUG_NAME: ${{ steps.build.outputs.debug_name }}
+          DEBUG_SIZE: ${{ steps.build.outputs.debug_size }}
+          DEBUG_SHA256: ${{ steps.build.outputs.debug_sha256 }}
+          DEBUG_CERT: ${{ steps.build.outputs.debug_cert }}
+          RELEASE_NAME: ${{ steps.build.outputs.release_name }}
+          RELEASE_SIZE: ${{ steps.build.outputs.release_size }}
+          RELEASE_SHA256: ${{ steps.build.outputs.release_sha256 }}
+          RELEASE_CERT: ${{ steps.build.outputs.release_cert }}
         run: |
           printf '%s\n' \
-            "## WebViewSource Build Summary" \
+            "## WebViewSource Build Summary (v${VERSION}, Build #${GITHUB_RUN_NUMBER})" \
             "" \
-            "| Field | Value |" \
-            "| --- | --- |" \
-            "| **Variant** | \`${BUILD_TYPE}\` |" \
-            "| **Version** | \`v${VERSION}\` |" \
-            "| **APK File** | \`${APK_NAME}\` |" \
-            "| **Size (bytes)** | \`${SIZE_BYTES}\` |" \
-            "| **File SHA-256** | \`${SHA256}\` |" \
-            "| **Signing Cert SHA-256** | \`${CERT_SHA256}\` |" \
+            "| Variant | APK File | Size (bytes) | File SHA-256 | Signing Cert SHA-256 |" \
+            "| --- | --- | --- | --- | --- |" \
+            "| **release** | \`${RELEASE_NAME}\` | \`${RELEASE_SIZE}\` | \`${RELEASE_SHA256}\` | \`${RELEASE_CERT}\` |" \
+            "| **debug** | \`${DEBUG_NAME}\` | \`${DEBUG_SIZE}\` | \`${DEBUG_SHA256}\` | \`${DEBUG_CERT}\` |" \
             "" \
             "### Install via ADB" \
             "\`\`\`bash" \
-            "adb install \"${APK_NAME}\"" \
+            "# Recommended (R8 optimized, signed with VM debug key):" \
+            "adb install \"${RELEASE_NAME}\"" \
+            "" \
+            "# Or install the Debug build:" \
+            "adb install \"${DEBUG_NAME}\"" \
             "\`\`\`" \
             "" \
             "> **Note on Ephemeral Debug Key:**" \
-            "> This APK was signed automatically with a temporary debug key generated by the GitHub Actions VM (no keystore secrets are stored in this repository)." \
+            "> Both APKs were signed automatically with a temporary debug key generated by the GitHub Actions VM (no keystore secrets are stored in this repository)." \
             "> If you already have an older cloud-built version installed on your device, uninstall it first to avoid \`INSTALL_FAILED_UPDATE_INCOMPATIBLE\`:" \
             "> \`\`\`bash" \
             "> adb uninstall com.mydroidtools.webviewsource" \
-            "> adb install \"${APK_NAME}\"" \
+            "> adb install \"${RELEASE_NAME}\"" \
             "> \`\`\`" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload APK artifact
+      - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: WebViewSource-${{ steps.build.outputs.build_type }}-apk
+          name: ${{ steps.build.outputs.base_name }}-apks
           path: dist/*.apk
           retention-days: 30
 
@@ -148,22 +155,27 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.build.outputs.version }}
-          BUILD_TYPE: ${{ steps.build.outputs.build_type }}
-          APK_NAME: ${{ steps.build.outputs.apk_name }}
-          SHA256: ${{ steps.build.outputs.sha256 }}
+          DEBUG_NAME: ${{ steps.build.outputs.debug_name }}
+          DEBUG_SIZE: ${{ steps.build.outputs.debug_size }}
+          DEBUG_SHA256: ${{ steps.build.outputs.debug_sha256 }}
+          RELEASE_NAME: ${{ steps.build.outputs.release_name }}
+          RELEASE_SIZE: ${{ steps.build.outputs.release_size }}
+          RELEASE_SHA256: ${{ steps.build.outputs.release_sha256 }}
         run: |
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF_NAME}"
           else
-            TAG="v${VERSION}-build.${GITHUB_RUN_NUMBER}"
+            TAG="v${VERSION}-b${GITHUB_RUN_NUMBER}"
           fi
 
           NOTES=$(printf '%s\n' \
-            "Automated cloud build via GitHub Actions." \
+            "Automated cloud build via GitHub Actions (both \`release\` and \`debug\` variants included)." \
             "" \
-            "- **Variant:** \`${BUILD_TYPE}\`" \
-            "- **APK:** \`${APK_NAME}\`" \
-            "- **File SHA-256:** \`${SHA256}\`" \
+            "| Variant | APK File | Size (bytes) | File SHA-256 |" \
+            "| --- | --- | --- | --- |" \
+            "| **release** | \`${RELEASE_NAME}\` | \`${RELEASE_SIZE}\` | \`${RELEASE_SHA256}\` |" \
+            "| **debug** | \`${DEBUG_NAME}\` | \`${DEBUG_SIZE}\` | \`${DEBUG_SHA256}\` |" \
+            "" \
             "- **Signing:** Ephemeral VM debug key (if upgrading an older cloud build, run \`adb uninstall com.mydroidtools.webviewsource\` before installing).")
 
           if gh release view "$TAG" > /dev/null 2>&1; then
@@ -171,7 +183,7 @@ jobs:
           else
             gh release create "$TAG" dist/*.apk \
               --target "${{ github.sha }}" \
-              --title "WebViewSource ${TAG} (${BUILD_TYPE})" \
+              --title "WebViewSource ${TAG}" \
               --notes "$NOTES"
           fi
 

@@ -68,14 +68,14 @@ GitHub 虛擬機在執行 `./gradlew assembleDebug`（以及未設定自訂金�
 2. **啟用 GitHub Actions**
    進入您 Fork 後的 Repository，點擊上方 **Actions** 分頁。GitHub 預設會暫停 Fork 專案的工作流程，請點擊綠色按鈕 **"I understand my workflows, go ahead and enable them"**。
 3. **觸發雲端編譯**
-   - 在左側清單選擇 **`Build APK`**。
-   - 點擊右側 **`Run workflow`** 下拉選單：
+   - 推送程式碼至 `main`、建立 `v*` 版本標籤，或手動觸發皆會自動編譯並發佈 GitHub Release 與 Tag：
+   - 若要手動觸發，請在左側清單選擇 **`Build APK`**，點擊右側 **`Run workflow`**：
      - **`build_type`**：選擇 `debug`（預設，編譯速度最快）或 `release`（啟用 R8 壓縮混淆，體積更小，同樣自動套用虛擬機 Debug Key）。
-     - **`create_release`**：若勾選 `true`，編譯完成後會順便在您專案的 **Releases** 頁面建立一筆新版本並直接附上裸 `.apk` 檔案（免解壓縮即可下載）；若不勾選，則可從該次 Workflow 頁面底部的 **Artifacts** 下載並解壓縮取得 `.apk`。
+     - **`create_release`**：預設已勾選 `true`，編譯完成後會自動建立對應 Tag 與 **GitHub Release** 並直接附上裸 `.apk` 檔案（免解壓縮即可下載）。
    - 點擊 **`Run workflow`**，等待約 2–4 分鐘即可完成單元測試與 APK 打包。
 4. **下載 APK**
-   - 若未勾選 `create_release`：點入該次綠色打勾的執行紀錄 → 拉到最下方 **Artifacts** → 下載 `WebViewSource-debug-apk.zip` 並解壓縮取得 `.apk`。
-   - 若有勾選 `create_release`：前往您專案右側 **Releases** 頁面直接下載 `.apk`。
+   - **Releases 頁面（推薦）**：直接前往您專案右側 **Releases** 頁面下載 `.apk`（若為自建 Fork 且出現權限不足 403，請檢查 **Settings → Actions → General → Workflow permissions** 是否設為 **Read and write permissions**）。
+   - **Artifacts**：亦可點入該次綠色打勾的執行紀錄 → 拉到最下方 **Artifacts** → 下載 `WebViewSource-*-apk.zip` 解壓縮取得 `.apk`。
 
 > [!NOTE]
 > **關於 GitHub 虛擬機臨時 Debug Key 的覆蓋安裝提醒**

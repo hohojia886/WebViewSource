@@ -68,14 +68,14 @@ When GitHub Actions runs `./gradlew assembleDebug` (or `./gradlew assembleReleas
 2. **Enable GitHub Actions**
    Open the **Actions** tab in your fork and click **"I understand my workflows, go ahead and enable them"** (GitHub disables workflows by default on new forks).
 3. **Run the Build Workflow**
-   - Select **`Build APK`** from the left sidebar.
-   - Click **`Run workflow`**:
+   - Pushing to `main`, pushing a `v*` tag, or triggering manually automatically builds and publishes a Tag and GitHub Release:
+   - To trigger manually, select **`Build APK`** from the left sidebar and click **`Run workflow`**:
      - **`build_type`**: Choose `debug` (default, fastest) or `release` (R8 minified & resource-shrunk, also automatically signed with the VM debug key).
-     - **`create_release`**: Check `true` if you also want the workflow to create a GitHub Release with the raw `.apk` attached directly (no `.zip` extraction needed).
+     - **`create_release`**: Enabled (`true`) by default—automatically creates a Tag and **GitHub Release** with the raw `.apk` attached directly (no `.zip` extraction needed).
    - Click **`Run workflow`** and wait ~2–4 minutes for unit tests and APK assembly to finish.
 4. **Download Your APK**
-   - From **Artifacts** at the bottom of the completed workflow run (unzip `WebViewSource-*-apk.zip`), **or**
-   - Directly from your fork's **Releases** page if you checked `create_release`.
+   - **Releases page (recommended)**: Download the `.apk` directly from your fork's **Releases** page (if Release creation returns a 403 permission error on a fork, check **Settings → Actions → General → Workflow permissions → Read and write permissions**).
+   - **Artifacts**: Or download `WebViewSource-*-apk.zip` from **Artifacts** at the bottom of the completed workflow run.
 
 > [!NOTE]
 > **Ephemeral Debug Key & Upgrades**

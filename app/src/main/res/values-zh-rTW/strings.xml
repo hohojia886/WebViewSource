@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">WebViewSource</string>
+
+    <string name="url_label">目標網址</string>
+    <string name="url_placeholder">https://example.com</string>
+    <string name="action_load">載入</string>
+    <string name="action_clear_url">清除網址</string>
+    <string name="action_retry">重試</string>
+    <string name="action_enable_ignore_ssl_retry">忽略 SSL 並重試</string>
+    <string name="action_copy_structure">複製結構</string>
+
+    <string name="filter_script">Script</string>
+    <string name="filter_css">CSS</string>
+    <string name="filter_collapse_all">全部摺疊</string>
+    <string name="filter_wrap">自動換行</string>
+    <string name="filter_ignore_ssl">忽略 SSL</string>
+
+    <string name="empty_title">檢視網頁原始碼</string>
+    <string name="empty_subtitle">在上方輸入網址或從瀏覽器分享連結，即可檢視語法高亮的 HTML 結構、篩選 Script／CSS、點擊摺疊標籤，並一鍵複製目前所見的標籤架構。</string>
+    <string name="empty_quick_try">快速範例</string>
+    <string name="sample_url_example">example.com</string>
+    <string name="sample_url_cern">info.cern.ch</string>
+
+    <string name="error_title">載入原始碼失敗</string>
+    <string name="error_ssl_hint">SSL 憑證驗證失敗。若是測試環境或自簽憑證網站，可啟用「忽略 SSL」後重試。</string>
+    <string name="error_empty_url">請輸入有效的網址。</string>
+
+    <string name="metadata_summary">HTTP %1$d · %2$s · %3$d 行 · %4$d ms</string>
+    <string name="copied_structure_message">已複製標籤結構（共 %1$d 行，不含文字內容）</string>
+    <string name="nothing_to_copy_message">目前沒有可複製的標籤結構</string>
+
+    <string name="cd_app_icon">WebViewSource 圖示</string>
+    <string name="cd_url_leading_icon">網址</string>
+    <string name="cd_fold_expand">展開標籤</string>
+    <string name="cd_fold_collapse">摺疊標籤</string>
+</resources>

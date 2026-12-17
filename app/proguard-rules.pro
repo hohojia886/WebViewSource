@@ -12,6 +12,9 @@
 -dontwarn okio.**
 -dontwarn javax.annotation.**
 -dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+-dontwarn org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement
 # A resource is loaded with a relative path so the original package name must be preserved.
 -keepnames class okhttp3.internal.publicsuffix.PublicSuffixDatabase
 

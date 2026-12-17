@@ -1,3 +1,36 @@
 <resources>
     <string name="app_name">WebViewSource</string>
+
+    <string name="url_label">Target URL</string>
+    <string name="url_placeholder">https://example.com</string>
+    <string name="action_load">Load</string>
+    <string name="action_clear_url">Clear URL</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_enable_ignore_ssl_retry">Ignore SSL &amp; Retry</string>
+    <string name="action_copy_structure">Copy Structure</string>
+
+    <string name="filter_script">Script</string>
+    <string name="filter_css">CSS</string>
+    <string name="filter_collapse_all">Collapse All</string>
+    <string name="filter_wrap">Wrap</string>
+    <string name="filter_ignore_ssl">Ignore SSL</string>
+
+    <string name="empty_title">Inspect Webpage Source</string>
+    <string name="empty_subtitle">Enter any URL above or share a link from your browser to inspect its HTML structure, toggle scripts or CSS, fold tags, and copy the visible tag skeleton.</string>
+    <string name="empty_quick_try">Quick examples</string>
+    <string name="sample_url_example">example.com</string>
+    <string name="sample_url_cern">info.cern.ch</string>
+
+    <string name="error_title">Failed to load source</string>
+    <string name="error_ssl_hint">SSL certificate validation failed. If this is a self-signed or staging host, you can enable Ignore SSL and retry.</string>
+    <string name="error_empty_url">Please enter a valid URL.</string>
+
+    <string name="metadata_summary">HTTP %1$d · %2$s · %3$d lines · %4$d ms</string>
+    <string name="copied_structure_message">Copied tag structure (%1$d lines, text omitted)</string>
+    <string name="nothing_to_copy_message">No visible HTML tags to copy</string>
+
+    <string name="cd_app_icon">WebViewSource icon</string>
+    <string name="cd_url_leading_icon">Web address</string>
+    <string name="cd_fold_expand">Expand tag</string>
+    <string name="cd_fold_collapse">Collapse tag</string>
 </resources>

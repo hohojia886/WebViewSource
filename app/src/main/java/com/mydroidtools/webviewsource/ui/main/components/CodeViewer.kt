@@ -105,7 +105,7 @@ fun CodeViewer(
                 ).size.width
             } ?: 0
 
-            with(density) { maxPx.toDp() }
+            with(density) { maxPx.toDp() }.coerceAtMost(MAX_CONTENT_WIDTH)
         }
     }
 
@@ -120,7 +120,7 @@ fun CodeViewer(
             val contentWidth = maxOf(
                 viewportWidth,
                 measuredMaxTextWidthDp + gutterWidth + 32.dp,
-            )
+            ).coerceAtMost(maxOf(viewportWidth, MAX_CONTENT_WIDTH))
 
             SelectionContainer(modifier = Modifier.fillMaxSize()) {
                 if (wrapLines) {
@@ -317,3 +317,6 @@ private fun buildAnnotatedCodeLine(
         pop()
     }
 }
+
+/** Keeps layout widths safely below Compose's Constraints limit (~262k px). */
+private val MAX_CONTENT_WIDTH = 20000.dp

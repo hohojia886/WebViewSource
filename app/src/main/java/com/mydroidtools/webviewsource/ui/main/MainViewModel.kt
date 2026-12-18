@@ -87,7 +87,7 @@ class MainViewModel(
             val result = repository.fetchHtml(normalized, ignoreSsl)
             result.fold(
                 onSuccess = { page ->
-                    val parsed = withContext(computationDispatcher) {
+                    val parsed = try { withContext(computationDispatcher) {
                         val doc = HtmlTreeParser.parse(page.rawHtml)
                         val stateSnapshot = _uiState.value
                         val initialCollapsed = if (stateSnapshot.collapseAll) {
@@ -102,6 +102,20 @@ class MainViewModel(
                             collapsedIds = initialCollapsed,
                         )
                         ParsedDocumentResult(doc, initialCollapsed, lines)
+                    } } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (t: Throwable) {
+                        _uiState.update { state ->
+                            state.copy(
+                                isLoading = false,
+                                hasDocument = false,
+                                errorState = ErrorUiState(
+                                    message = t.message?.takeIf { it.isNotBlank() } ?: t::class.java.simpleName,
+                                    isSslError = false,
+                                ),
+                            )
+                        }
+                        return@launch
                     }
 
                     val doc = parsed.document
@@ -230,13 +244,19 @@ class MainViewModel(
         val snapshot = _uiState.value
         activeFormatJob?.cancel()
         activeFormatJob = viewModelScope.launch {
-            val formatted = withContext(computationDispatcher) {
-                HtmlDisplayFormatter.format(
-                    document = doc,
-                    showScript = snapshot.showScript,
-                    showStyle = snapshot.showStyle,
-                    collapsedIds = snapshot.collapsedIds,
-                )
+            val formatted = try {
+                withContext(computationDispatcher) {
+                    HtmlDisplayFormatter.format(
+                        document = doc,
+                        showScript = snapshot.showScript,
+                        showStyle = snapshot.showStyle,
+                        collapsedIds = snapshot.collapsedIds,
+                    )
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                return@launch
             }
             _uiState.update { state ->
                 state.copy(

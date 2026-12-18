@@ -3,13 +3,15 @@
 package com.mydroidtools.webviewsource.data
 
 import android.annotation.SuppressLint
-import kotlinx.coroutines.suspendCancellableCoroutine
-import okhttp3.Call
-import okhttp3.Callback
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.coroutines.coroutineContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import java.io.IOException
 import java.security.SecureRandom
 import java.security.cert.CertPathValidatorException
 import java.security.cert.CertificateException
@@ -19,7 +21,6 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLException
 import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
-import kotlin.coroutines.resume
 
 /**
  * OkHttp-backed [SourceRepository] supporting both strict TLS verification and an explicit
@@ -57,94 +58,72 @@ class OkHttpSourceRepository : SourceRepository {
             )
         }
 
-        val client = if (ignoreSsl) unsafeClient else defaultClient
         val startNanos = System.nanoTime()
 
-        return suspendCancellableCoroutine { continuation ->
-            val call = client.newCall(request)
-            continuation.invokeOnCancellation {
-                call.cancel()
+        return withContext(Dispatchers.IO) {
+            val call = try {
+                val client = if (ignoreSsl) unsafeClient else defaultClient
+                client.newCall(request)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                return@withContext failureOf(t)
             }
-
-            call.enqueue(object : Callback {
-                override fun onFailure(call: Call, e: IOException) {
-                    if (continuation.isCancelled) return
-                    val sslFailure = isSslException(e)
-                    val message = e.localizedMessage?.takeIf { it.isNotBlank() }
-                        ?: e::class.java.simpleName
-                    continuation.resume(
-                        Result.failure(
-                            SourceFetchException(
-                                message = message,
-                                isSslError = sslFailure,
-                                cause = e,
-                            )
-                        )
-                    )
-                }
-
-                override fun onResponse(call: Call, response: Response) {
-                    if (continuation.isCancelled) {
-                        response.close()
-                        return
-                    }
-                    try {
-                        response.use { res ->
-                            val rawHtml = res.body.string()
-                            val elapsedMs = ((System.nanoTime() - startNanos) / 1_000_000L)
-                                .coerceAtLeast(1L)
-
-                            if (!res.isSuccessful && rawHtml.isBlank()) {
-                                val httpMsg = buildString {
-                                    append("HTTP ")
-                                    append(res.code)
-                                    if (res.message.isNotBlank()) {
-                                        append(' ')
-                                        append(res.message)
-                                    }
-                                }
-                                continuation.resume(
-                                    Result.failure(
-                                        SourceFetchException(
-                                            message = httpMsg,
-                                            isSslError = false,
-                                        )
-                                    )
-                                )
-                                return
+            val cancelHandle = coroutineContext[Job]?.invokeOnCompletion { if (it != null) call.cancel() }
+            try {
+                call.execute().use { res ->
+                    val rawHtml = readLimited(res)
+                    val elapsedMs = ((System.nanoTime() - startNanos) / 1_000_000L).coerceAtLeast(1L)
+                    if (!res.isSuccessful && rawHtml.isBlank()) {
+                        val httpMsg = buildString {
+                            append("HTTP ")
+                            append(res.code)
+                            if (res.message.isNotBlank()) {
+                                append(' ')
+                                append(res.message)
                             }
-
-                            val byteSize = rawHtml.toByteArray(Charsets.UTF_8).size
-                            continuation.resume(
-                                Result.success(
-                                    FetchedPage(
-                                        requestedUrl = normalizedUrl,
-                                        finalUrl = res.request.url.toString(),
-                                        statusCode = res.code,
-                                        statusMessage = res.message,
-                                        contentType = res.header("Content-Type"),
-                                        rawHtml = rawHtml,
-                                        byteSize = byteSize,
-                                        elapsedMs = elapsedMs,
-                                    )
-                                )
-                            )
                         }
-                    } catch (e: Exception) {
-                        if (continuation.isCancelled) return
-                        continuation.resume(
-                            Result.failure(
-                                SourceFetchException(
-                                    message = e.localizedMessage ?: "Failed to read response",
-                                    isSslError = isSslException(e),
-                                    cause = e,
-                                )
+                        Result.failure(SourceFetchException(message = httpMsg, isSslError = false))
+                    } else {
+                        Result.success(
+                            FetchedPage(
+                                requestedUrl = normalizedUrl,
+                                finalUrl = res.request.url.toString(),
+                                statusCode = res.code,
+                                statusMessage = res.message,
+                                contentType = res.header("Content-Type"),
+                                rawHtml = rawHtml,
+                                byteSize = rawHtml.toByteArray(Charsets.UTF_8).size,
+                                elapsedMs = elapsedMs,
                             )
                         )
                     }
                 }
-            })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                if (!isActive) throw CancellationException("cancelled")
+                failureOf(t)
+            } finally {
+                cancelHandle?.dispose()
+            }
         }
+    }
+
+    private fun failureOf(t: Throwable): Result<FetchedPage> {
+        val message = t.localizedMessage?.takeIf { it.isNotBlank() } ?: t::class.java.simpleName
+        return Result.failure(SourceFetchException(message = message, isSslError = isSslException(t), cause = t))
+    }
+
+    private fun readLimited(res: Response): String {
+        val source = res.body.source()
+        val buffer = okio.Buffer()
+        while (buffer.size <= MAX_BODY_BYTES) {
+            if (source.read(buffer, 8192L) == -1L) break
+        }
+        if (buffer.size > MAX_BODY_BYTES) buffer.skip(buffer.size - MAX_BODY_BYTES)
+        val charset = res.body.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
+        return buffer.readString(charset)
     }
 
     private fun baseClientBuilder(): OkHttpClient.Builder {
@@ -191,6 +170,7 @@ class OkHttpSourceRepository : SourceRepository {
     }
 
     private companion object {
+        const val MAX_BODY_BYTES = 5L * 1024 * 1024
         const val DEFAULT_USER_AGENT =
             "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
     }
